@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Wild Ping 🌻</title>
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#241912">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #140f0b;
+    font-family: "Segoe UI", "Nunito", system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    color: #fff7e8;
+  }
+  #stage {
+    position: relative; width: 100vw; height: 100vh; overflow: hidden;
+    cursor: pointer; background: #1c1510;
+  }
+  #bg-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transition: opacity 0.45s ease; z-index: 1;
+  }
+  #props-layer {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  }
+  .bg-prop {
+    position: absolute; transform-origin: center bottom;
+    opacity: 0; animation: propSettle 0.75s ease-out forwards;
+    filter: drop-shadow(0 6px 10px rgba(48, 28, 12, 0.28));
+  }
+  .bg-prop.sway {
+    animation: propSettle 0.75s ease-out forwards, propSway 4.8s ease-in-out 0.75s infinite;
+  }
+  @keyframes propSettle {
+    from { opacity: 0; transform: translateY(-14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes propSway {
+    0%, 100% { transform: translate(0, 0); }
+    50%      { transform: translate(5px, 9px); }
+  }
+
+  /* BIG Sunflower Mascot (68% viewport height, dwarfs tiny lion/owl) */
+  #mascot-wrap {
+    position: absolute; left: 50%; bottom: 20vh; transform: translateX(-50%);
+    height: 64vh; max-height: 760px; z-index: 15; pointer-events: none;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  #mascot-img {
+    height: 100%; width: auto; max-width: 92vw; object-fit: contain;
+    filter: drop-shadow(0 12px 24px rgba(36, 20, 8, 0.35));
+    animation: mascotIdle 4.4s ease-in-out infinite;
+  }
+  @keyframes mascotIdle {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-7px); }
+  }
+
+  /* Tactile Visual Flash Overlay */
+  #flash-overlay {
+    position: absolute; inset: 0; pointer-events: none; z-index: 90;
+    opacity: 0;
+  }
+  @keyframes wildFlash {
+    0%   { opacity: 0; }
+    12%  { opacity: var(--flash-alpha, 0.56); }
+    26%  { opacity: var(--flash-alpha, 0.56); }
+    100% { opacity: 0; }
+  }
+  .do-flash { animation: wildFlash 0.28s ease-out forwards; }
+
+  /* Hard & Soft Screen / Box / Mascot Buzz Jerks */
+  @keyframes jerkHard {
+    0%   { transform: translate(0, 0); }
+    16%  { transform: translate(16px, -6px); }
+    32%  { transform: translate(-15px, 5px); }
+    48%  { transform: translate(11px, -4px); }
+    66%  { transform: translate(-9px, 3px); }
+    82%  { transform: translate(5px, -2px); }
+    100% { transform: translate(0, 0); }
+  }
+  @keyframes jerkSoft {
+    0%   { transform: translate(0, 0); }
+    25%  { transform: translate(7px, -3px); }
+    55%  { transform: translate(-6px, 2px); }
+    80%  { transform: translate(3px, -1px); }
+    100% { transform: translate(0, 0); }
+  }
+  .jerk-hard { animation: jerkHard 0.19s linear !important; }
+  .jerk-soft { animation: jerkSoft 0.14s linear !important; }
+
+  /* Top Wildlife Expedition HUD (Zero Date/Time!) */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 30;
+    background: rgba(36, 25, 18, 0.86);
+    backdrop-filter: blur(6px);
+    padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-bottom: 2px solid rgba(246, 196, 83, 0.25);
+  }
+  .hud-left { min-width: 0; }
+  #hud-biome { font-size: clamp(14px, 1.5vw, 20px); font-weight: 800; color: #f6c453; letter-spacing: 0.4px; }
+  #hud-sub   { font-size: clamp(11px, 1.1vw, 15px); color: #efe5d1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+
+  #ping-pill {
+    padding: 6px 16px; border-radius: 12px; text-align: center;
+    background: rgba(43, 33, 24, 0.92);
+    border: 2px solid rgba(255, 224, 130, 0.35);
+    transition: background 0.15s ease;
+  }
+  #ping-pill.lvl1 { background: rgba(74, 52, 24, 0.95); border-color: #ffe082; }
+  #ping-pill.lvl2 { background: rgba(107, 45, 18, 0.96); border-color: #ffd54f; box-shadow: 0 0 18px rgba(255, 179, 0, 0.45); }
+  #ping-badge { font-size: clamp(12px, 1.15vw, 15px); font-weight: 800; color: #c5e1a5; }
+  #ping-pill.lvl1 #ping-badge { color: #ffe082; }
+  #ping-pill.lvl2 #ping-badge { color: #ffd54f; }
+  #ping-sub   { font-size: clamp(10px, 0.9vw, 12px); color: #f2e6d0; opacity: 0.9; }
+
+  .hud-right { text-align: right; font-size: clamp(11px, 1.05vw, 15px); line-height: 1.35; white-space: nowrap; }
+  .hud-r2 { color: #f4a261; font-size: clamp(10px, 0.98vw, 14px); }
+
+  /* Cozy Timber Dialogue Box */
+  #dialogue-box {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    width: min(92vw, 1180px); min-height: 155px; max-height: 30vh;
+    background: rgba(38, 26, 18, 0.93);
+    border: 3px solid rgba(246, 196, 83, 0.45);
+    border-radius: 20px; padding: 18px 28px 22px;
+    z-index: 40; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 8px;
+  }
+  #speaker { font-size: clamp(16px, 1.5vw, 22px); font-weight: 800; color: #f6c453; }
+  #dialogue-text {
+    font-size: clamp(16px, 1.55vw, 23px); line-height: 1.42; color: #fff7e8;
+    overflow-y: auto;
+  }
+  #dialogue-text.narrator { font-style: italic; color: #ffefc8; }
+  #tap-hint {
+    position: absolute; right: 20px; bottom: 10px;
+    font-size: 12px; color: rgba(255, 235, 195, 0.65); letter-spacing: 0.4px;
+    animation: hintPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes hintPulse { 0%,100% { opacity: 0.4; } 50% { opacity: 0.95; } }
+
+  /* Storybook Choice Overlay */
+  #choice-overlay {
+    position: absolute; inset: 0; z-index: 60;
+    background: rgba(18, 12, 8, 0.56);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  #choice-overlay.open { display: flex; }
+  #choice-card {
+    width: min(92vw, 840px); max-height: 82vh; overflow-y: auto;
+    background: rgba(34, 23, 16, 0.95);
+    border: 3px solid rgba(246, 196, 83, 0.55);
+    border-radius: 22px; padding: 22px 24px;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  #choice-title {
+    text-align: center; font-size: clamp(14px, 1.3vw, 18px);
+    font-weight: 800; color: #f6c453; margin-bottom: 4px;
+  }
+  .choice-btn {
+    width: 100%; text-align: left; cursor: pointer;
+    background: #3b291d; color: #fff5e4;
+    border: 2px solid rgba(255, 224, 150, 0.22);
+    border-radius: 14px; padding: 13px 18px;
+    font-family: inherit; font-size: clamp(14px, 1.25vw, 18px); line-height: 1.35;
+    transition: background 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+  }
+  .choice-btn:hover, .choice-btn:focus-visible {
+    background: #694326; color: #ffd54f; border-color: #ffd54f;
+    transform: translateY(-1px); outline: none;
+  }
+
+  /* Title / Sleep Gate Screen */
+  #cover-screen {
+    position: absolute; inset: 0; z-index: 100;
+    background: radial-gradient(circle at 50% 38%, #2e241b 0%, #150f0b 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; gap: 16px;
+  }
+  #cover-screen.hidden { display: none; }
+  #cover-mascot { height: min(44vh, 360px); width: auto; filter: drop-shadow(0 12px 28px rgba(0,0,0,0.45)); }
+  #cover-title { font-size: clamp(24px, 3.2vw, 42px); font-weight: 900; color: #ffd54f; letter-spacing: 0.6px; }
+  #cover-msg   { max-width: 580px; font-size: clamp(15px, 1.4vw, 19px); color: #efe3cc; line-height: 1.5; }
+  #start-btn {
+    margin-top: 8px; padding: 14px 36px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(135deg, #f6c453, #e68a3e); color: #24150c;
+    font-family: inherit; font-size: 19px; font-weight: 900; border: none;
+    box-shadow: 0 8px 24px rgba(246, 196, 83, 0.35);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+  #start-btn:hover { transform: scale(1.04); filter: brightness(1.06); }
+
+  @media (max-width: 680px) {
+    #hud { flex-wrap: wrap; padding: 8px 12px; gap: 6px; }
+    #ping-pill { order: 3; width: 100%; padding: 4px 10px; }
+    #mascot-wrap { height: 50vh; bottom: 25vh; }
+    #dialogue-box { min-height: 140px; padding: 14px 18px 24px; bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg-img" alt="" src="assets/images/bgs/bg_crane_survival.webp">
+  <div id="props-layer"></div>
+
+  <div id="mascot-wrap">
+    <img id="mascot-img" alt="Mascot" src="assets/images/mascots/mascot_happy.webp">
+  </div>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div id="hud-biome">🌻 TWILIGHT WATERING HOLE</div>
+      <div id="hud-sub">The Savanna Crossroads</div>
+    </div>
+    <div id="ping-pill">
+      <div id="ping-badge">🌻 FRESH CANOPY SIGNAL</div>
+      <div id="ping-sub">NEW TRAIL OPENED</div>
+    </div>
+    <div class="hud-right">
+      <div id="hud-r1">🐾 Trails: 0/15 &nbsp; 🔋 Battery: 100%</div>
+      <div id="hud-r2" class="hud-r2">🚪 Failed Exits: 0 &nbsp; 🧭 Herd Pull: HIGH</div>
+    </div>
+  </div>
+
+  <div id="dialogue-box">
+    <div id="speaker"></div>
+    <div id="dialogue-text"></div>
+    <div id="tap-hint">Click / Space ▶</div>
+  </div>
+
+  <div id="choice-overlay">
+    <div id="choice-card">
+      <div id="choice-title">🌻 APNA REPLY CHUNO (YA BHAAGNE KI TRY KARO):</div>
+      <div id="choice-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <div id="flash-overlay"></div>
+
+  <div id="cover-screen">
+    <img id="cover-mascot" src="assets/images/mascots/mascot_happy.webp" alt="Sunflower Mascot">
+    <div id="cover-title">🌻 THE WILD PING</div>
+    <div id="cover-msg">Loading the Savanna &amp; Canopy...</div>
+    <button id="start-btn" style="display:none;">Enter the Savanna ▶</button>
+  </div>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
